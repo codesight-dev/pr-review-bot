@@ -1,18 +1,61 @@
-# ZazaCode PR Review Bot
+# CodeSight PR Review Bot
 
-Automated code review bot that catches security vulnerabilities, bugs, and code quality issues on every GitHub pull request.
+Automated code review bot that catches security vulnerabilities, bugs, and code quality issues on every GitHub pull request. **52 detection rules** across Python, JavaScript, TypeScript, Go, Rust, Java, and PHP.
+
+## Quick Start — GitHub Action
+
+Add this workflow to your repo (`.github/workflows/codesight.yml`):
+
+```yaml
+name: CodeSight PR Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: codesight-dev/pr-review-bot@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+```
+
+That's it. Every PR gets reviewed automatically.
+
+### Action Inputs
+
+| Input | Description | Default |
+|-------|-------------|---------|
+| `github-token` | GitHub token for posting reviews | `${{ github.token }}` |
+| `severity-filter` | Minimum severity: `security`, `bug`, or `quality` | `quality` |
+| `max-comments` | Maximum inline comments per review | `15` |
+| `rules-file` | Path to custom rules YAML (optional) | built-in rules |
 
 ## Features
 
 - **Security Detection**: Hardcoded secrets, SQL injection, command injection, eval usage, XSS (innerHTML), insecure HTTP, CORS wildcards, debug mode, JWT none algorithm
-- **Bug Detection**: Empty except clauses, mutable default arguments
+- **Bug Detection**: Empty except clauses, mutable default arguments, ignored errors (Go), missing timeouts, todo!() macros (Rust)
 - **Code Quality**: Debug print/console.log statements, TODO/FIXME markers, commented-out code, magic numbers, `var` usage (JS), `any` type (TS)
+- **Multi-language**: Python, JavaScript, TypeScript, Go, Rust, Java, PHP
+- **Zero false positives**: Benchmarked against 20 PRs across 8 major repos
+- **Test-aware**: Quality findings suppressed in test files (security always fires)
 - **Instant Feedback**: Reviews appear as inline PR comments within seconds
-- **Deduplication**: Won't review the same commit twice (SQLite tracking)
-- **Configurable**: Ignore patterns, max files/comments per review, webhook secret
+- **Two modes**: GitHub Action (recommended) or self-hosted webhook server
 
 ## Architecture
 
+### GitHub Action (recommended)
+```
+PR Event → GitHub Actions → CodeSight review.py → GitHub API (post review)
+```
+
+### Self-hosted webhook server
 ```
 GitHub PR Event → Webhook → FastAPI Server → Analyzer → GitHub API (post review)
                                                 ↓

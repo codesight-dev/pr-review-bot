@@ -1,0 +1,46 @@
+name: 'CodeSight PR Review'
+description: 'Automated code review for security vulnerabilities, bugs, and code quality issues. 52 detection rules across Python, JavaScript, TypeScript, Go, Rust, Java, and PHP.'
+author: 'CodeSight (codesight-dev)'
+
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  github-token:
+    description: 'GitHub token for posting review comments'
+    required: true
+    default: ${{ github.token }}
+  severity-filter:
+    description: 'Minimum severity to report: security, bug, or quality (default: quality = report everything)'
+    required: false
+    default: 'quality'
+  max-comments:
+    description: 'Maximum number of inline review comments per PR'
+    required: false
+    default: '15'
+  rules-file:
+    description: 'Path to custom rules YAML file (optional, uses built-in rules by default)'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      shell: bash
+      run: pip install -q pyyaml httpx
+
+    - name: Run CodeSight review
+      shell: bash
+      run: python "${{ github.action_path }}/action/review.py"
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        SEVERITY_FILTER: ${{ inputs.severity-filter }}
+        MAX_COMMENTS: ${{ inputs.max-comments }}
+        CUSTOM_RULES: ${{ inputs.rules-file }}

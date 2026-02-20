@@ -1,0 +1,23 @@
+# Example workflow — copy this to your repo's .github/workflows/
+name: CodeSight PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: CodeSight Review
+        uses: codesight-dev/pr-review-bot@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # severity-filter: quality  # options: security, bug, quality (default)
+          # max-comments: 15
