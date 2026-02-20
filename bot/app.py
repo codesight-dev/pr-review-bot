@@ -171,7 +171,9 @@ async def webhook(request: Request):
     repo = event.repository.full_name
     pr_num = event.pull_request.number
     head_sha = event.pull_request.head.sha
-    log.info("Processing PR #%d on %s (action=%s, sha=%s)", pr_num, repo, event.action, head_sha[:8])
+    installation_id = event.installation.id if event.installation else None
+    log.info("Processing PR #%d on %s (action=%s, sha=%s, install=%s)",
+             pr_num, repo, event.action, head_sha[:8], installation_id)
 
     # Skip if already reviewed this commit
     if was_already_reviewed(repo, pr_num, head_sha):
@@ -180,7 +182,8 @@ async def webhook(request: Request):
 
     # Fetch and analyze
     try:
-        all_files = await get_pr_files(*repo.split("/"), pr_num)
+        all_files = await get_pr_files(*repo.split("/"), pr_num,
+                                       installation_id=installation_id)
         files = filter_files(all_files)
         log.info("Fetched %d files (%d after filtering) for %s PR #%d",
                  len(all_files), len(files), repo, pr_num)
@@ -195,9 +198,10 @@ async def webhook(request: Request):
         comments, summary = analyze_pr(files, max_comments)
 
         # Post the review
-        if CONFIG.get("token"):
+        if CONFIG.get("token") or installation_id:
             owner, repo_name = repo.split("/")
-            result = await submit_review(owner, repo_name, pr_num, summary, comments)
+            result = await submit_review(owner, repo_name, pr_num, summary, comments,
+                                         installation_id=installation_id)
             log.info("Posted review on %s PR #%d: %d comments", repo, pr_num, len(comments))
         else:
             result = {"note": "dry-run — no token configured"}

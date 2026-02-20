@@ -7,6 +7,7 @@ from typing import Optional
 
 from .config import CONFIG
 from .models import ChangedFile, ReviewComment
+from .github_auth import get_token, is_app_configured
 
 
 GITHUB_API = "https://api.github.com"
@@ -25,9 +26,12 @@ def verify_webhook_signature(payload: bytes, signature: str, secret: str) -> boo
     return hmac.compare_digest(expected, signature)
 
 
-def _headers(token: Optional[str] = None) -> dict:
+async def _headers(token: Optional[str] = None, installation_id: Optional[int] = None) -> dict:
     """Build request headers with auth."""
-    tok = token or CONFIG.get("token", "")
+    if token:
+        tok = token
+    else:
+        tok = await get_token(CONFIG, installation_id)
     h = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -37,16 +41,18 @@ def _headers(token: Optional[str] = None) -> dict:
     return h
 
 
-async def get_pr_files(owner: str, repo: str, pr_number: int) -> list[ChangedFile]:
+async def get_pr_files(owner: str, repo: str, pr_number: int,
+                       installation_id: Optional[int] = None) -> list[ChangedFile]:
     """Fetch the list of changed files in a PR."""
     url = f"{GITHUB_API}/repos/{owner}/{repo}/pulls/{pr_number}/files"
     files = []
+    headers = await _headers(installation_id=installation_id)
 
     async with httpx.AsyncClient() as client:
         page = 1
         while True:
             resp = await client.get(
-                url, headers=_headers(),
+                url, headers=headers,
                 params={"per_page": 100, "page": page}
             )
             resp.raise_for_status()
@@ -76,9 +82,11 @@ async def submit_review(
     body: str,
     comments: list[ReviewComment],
     event: str = "COMMENT",
+    installation_id: Optional[int] = None,
 ) -> dict:
     """Submit a PR review with inline comments."""
     url = f"{GITHUB_API}/repos/{owner}/{repo}/pulls/{pr_number}/reviews"
+    headers = await _headers(installation_id=installation_id)
 
     payload = {
         "body": body,
@@ -90,17 +98,19 @@ async def submit_review(
     }
 
     async with httpx.AsyncClient() as client:
-        resp = await client.post(url, headers=_headers(), json=payload)
+        resp = await client.post(url, headers=headers, json=payload)
         resp.raise_for_status()
         return resp.json()
 
 
-async def post_comment(owner: str, repo: str, pr_number: int, body: str) -> dict:
+async def post_comment(owner: str, repo: str, pr_number: int, body: str,
+                       installation_id: Optional[int] = None) -> dict:
     """Post a general comment on a PR (not a review)."""
     url = f"{GITHUB_API}/repos/{owner}/{repo}/issues/{pr_number}/comments"
+    headers = await _headers(installation_id=installation_id)
 
     async with httpx.AsyncClient() as client:
-        resp = await client.post(url, headers=_headers(), json={"body": body})
+        resp = await client.post(url, headers=headers, json={"body": body})
         resp.raise_for_status()
         return resp.json()
 
