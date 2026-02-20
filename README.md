@@ -1,6 +1,6 @@
 # CodeSight PR Review Bot
 
-Automated code review bot that catches security vulnerabilities, bugs, and code quality issues on every GitHub pull request. **52 detection rules** across Python, JavaScript, TypeScript, Go, Rust, Java, and PHP.
+Automated code review that catches security vulnerabilities, bugs, and code quality issues. **28 detection rules** across Python, JavaScript, TypeScript, Go, Rust, Java, and PHP. Three modes: GitHub Action, CLI scanner, or self-hosted webhook.
 
 ## Quick Start — GitHub Action
 
@@ -37,6 +37,34 @@ That's it. Every PR gets reviewed automatically.
 | `max-comments` | Maximum inline comments per review | `15` |
 | `rules-file` | Path to custom rules YAML (optional) | built-in rules |
 
+## CLI Scanner
+
+Scan local files before you push:
+
+```bash
+# Scan current directory
+python cli/codesight.py scan
+
+# Scan specific paths
+python cli/codesight.py scan src/ lib/
+
+# Security issues only
+python cli/codesight.py scan -s security
+
+# JSON output (for CI pipelines)
+python cli/codesight.py scan -f json
+
+# SARIF output (for GitHub Code Scanning / IDEs)
+python cli/codesight.py scan -f sarif > results.sarif
+
+# List all detection rules
+python cli/codesight.py rules
+```
+
+Exit codes: `0` = clean, `1` = issues found, `2` = error.
+
+No dependencies required (only `pyyaml` for custom rules).
+
 ## Features
 
 - **Security Detection**: Hardcoded secrets, SQL injection, command injection, eval usage, XSS (innerHTML), insecure HTTP, CORS wildcards, debug mode, JWT none algorithm
@@ -46,26 +74,30 @@ That's it. Every PR gets reviewed automatically.
 - **Zero false positives**: Benchmarked against 20 PRs across 8 major repos
 - **Test-aware**: Quality findings suppressed in test files (security always fires)
 - **Instant Feedback**: Reviews appear as inline PR comments within seconds
-- **Two modes**: GitHub Action (recommended) or self-hosted webhook server
+- **Three modes**: GitHub Action, CLI scanner, or self-hosted webhook server
 
 ## Architecture
 
 ### GitHub Action (recommended)
 ```
-PR Event → GitHub Actions → CodeSight review.py → GitHub API (post review)
+PR Event → GitHub Actions → review.py → GitHub API (post review)
+```
+
+### CLI Scanner
+```
+codesight scan [paths] → Pattern engine → Terminal / JSON / SARIF output
 ```
 
 ### Self-hosted webhook server
 ```
 GitHub PR Event → Webhook → FastAPI Server → Analyzer → GitHub API (post review)
-                                                ↓
-                                           SQLite DB (tracking)
 ```
 
 ### Components
 
 | File | Purpose |
 |------|---------|
+| `cli/codesight.py` | CLI scanner — scan local files, JSON/SARIF output |
 | `bot/app.py` | FastAPI application — webhook receiver, health/stats endpoints, landing page |
 | `bot/analyzer.py` | Pattern-based code analysis engine (20+ rules) |
 | `bot/github_api.py` | GitHub REST API client — fetch PR files, post reviews |
